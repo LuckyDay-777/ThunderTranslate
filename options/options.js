@@ -118,6 +118,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const shortcutKeyInput = document.getElementById('shortcut-key-input');
   const memoShortcutEnabled = document.getElementById('memo-shortcut-enabled');
   const memoShortcutKeyInput = document.getElementById('memo-shortcut-key-input');
+  const searchShortcutEnabled = document.getElementById('search-shortcut-enabled');
+  const searchShortcutKeyInput = document.getElementById('search-shortcut-key-input');
   const saveShortcutBtn = document.getElementById('save-shortcut-btn');
   const shortcutMessage = document.getElementById('shortcut-message');
 
@@ -571,6 +573,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       'shortcutKey',
       'memoShortcutEnabled',
       'memoShortcutKey',
+      'searchShortcutEnabled',
+      'searchShortcutKey',
       'maxSavedCountEnabled',
       'maxSavedCount',
       'uiLanguage'
@@ -661,6 +665,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       memoShortcutKeyInput.value = (data.memoShortcutKey && typeof data.memoShortcutKey === 'string')
         ? data.memoShortcutKey.toLowerCase()
         : 'm';
+    }
+    if (searchShortcutEnabled) {
+      searchShortcutEnabled.checked = data.searchShortcutEnabled !== false;
+    }
+    if (searchShortcutKeyInput) {
+      searchShortcutKeyInput.value = (data.searchShortcutKey && typeof data.searchShortcutKey === 'string')
+        ? data.searchShortcutKey.toLowerCase()
+        : 's';
     }
 
     // 最大保持件数設定初期値
@@ -1244,6 +1256,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rawKey = shortcutKeyInput.value.trim().toLowerCase();
     const isMemoEnabled = memoShortcutEnabled ? memoShortcutEnabled.checked : true;
     const rawMemoKey = memoShortcutKeyInput ? memoShortcutKeyInput.value.trim().toLowerCase() : 'm';
+    const isSearchEnabled = searchShortcutEnabled ? searchShortcutEnabled.checked : true;
+    const rawSearchKey = searchShortcutKeyInput ? searchShortcutKeyInput.value.trim().toLowerCase() : 's';
 
     if (isEnabled && (!rawKey || !/^[a-z0-9]$/i.test(rawKey))) {
       const msg = (typeof I18n !== 'undefined' && I18n.getActiveLanguage() === 'en')
@@ -1261,19 +1275,57 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    if (isSearchEnabled && (!rawSearchKey || !/^[a-z0-9]$/i.test(rawSearchKey))) {
+      const msg = (typeof I18n !== 'undefined' && I18n.getActiveLanguage() === 'en')
+        ? 'Please enter a single alphanumeric character for the search shortcut.'
+        : '検索ショートカットキーには半角英数字を1文字指定してください。';
+      showMessage(shortcutMessage, msg, true);
+      return;
+    }
+
     const keyToSave = rawKey || 't';
     const memoKeyToSave = rawMemoKey || 'm';
+    const searchKeyToSave = rawSearchKey || 's';
+
+    // 有効なショートカット同士のキー重複チェック
+    const activeKeys = [];
+    if (isEnabled) activeKeys.push(keyToSave);
+    if (isMemoEnabled) activeKeys.push(memoKeyToSave);
+    if (isSearchEnabled) activeKeys.push(searchKeyToSave);
+    if (new Set(activeKeys).size !== activeKeys.length) {
+      const msg = (typeof I18n !== 'undefined' && I18n.getActiveLanguage() === 'en')
+        ? 'Each enabled shortcut must use a different key.'
+        : '有効なショートカットキー同士で同じ文字は指定できません。別のキーを指定してください。';
+      showMessage(shortcutMessage, msg, true);
+      return;
+    }
+
     shortcutKeyInput.value = keyToSave;
     if (memoShortcutKeyInput) {
       memoShortcutKeyInput.value = memoKeyToSave;
+    }
+    if (searchShortcutKeyInput) {
+      searchShortcutKeyInput.value = searchKeyToSave;
     }
 
     await browser.storage.local.set({
       shortcutEnabled: isEnabled,
       shortcutKey: keyToSave,
       memoShortcutEnabled: isMemoEnabled,
-      memoShortcutKey: memoKeyToSave
+      memoShortcutKey: memoKeyToSave,
+      searchShortcutEnabled: isSearchEnabled,
+      searchShortcutKey: searchKeyToSave
     });
+
+    const ext = typeof messenger !== 'undefined' ? messenger : browser;
+    if (ext && ext.commands && ext.commands.update) {
+      try {
+        await ext.commands.update({
+          name: 'open-search-tab',
+          shortcut: isSearchEnabled ? `Alt+${searchKeyToSave.toUpperCase()}` : ''
+        });
+      } catch (_) {}
+    }
 
     const isEn = (typeof I18n !== 'undefined' && I18n.getActiveLanguage() === 'en');
     const parts = [];
@@ -1282,6 +1334,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (isMemoEnabled) {
       parts.push(isEn ? `Memo: "Alt + ${memoKeyToSave}"` : `メモ追加:「Alt + ${memoKeyToSave}」`);
+    }
+    if (isSearchEnabled) {
+      parts.push(isEn ? `Search: "Alt + ${searchKeyToSave}"` : `検索:「Alt + ${searchKeyToSave}」`);
     }
 
     if (parts.length > 0) {

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="searchPageTitle">翻訳・メモを検索 - ThunderTranslate</title>
+  <link rel="stylesheet" href="search.css">
+</head>
+<body>
+  <div class="search-layout">
+    <!-- 左ペイン: 検索制御・絞り込み -->
+    <aside class="left-pane" aria-label="Search Controls">
+      <div class="pane-brand">
+        <img src="../icons/icon-32.png" alt="" class="brand-icon">
+        <span class="brand-title" data-i18n="menuSearchTranslations">翻訳・メモを検索</span>
+      </div>
+
+      <form id="search-form" class="search-box-form" autocomplete="off">
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            id="search-query-input"
+            class="search-query-input"
+            data-i18n-placeholder="searchInputPlaceholder"
+            placeholder="翻訳・メモを検索..."
+          >
+        </div>
+        <button type="submit" id="search-submit-btn" class="btn btn-primary search-submit-btn" data-i18n="searchBtnLabel">検索</button>
+      </form>
+
+      <!-- 絞り込み条件 (デフォルト折りたたみ) -->
+      <div class="filter-section">
+        <div class="filter-header-row">
+          <button
+            type="button"
+            id="filter-toggle-btn"
+            class="filter-toggle-btn"
+            aria-expanded="false"
+            aria-controls="filter-panel"
+          >
+            <span class="filter-toggle-label" data-i18n="searchFilterToggle">絞り込み条件</span>
+            <span id="filter-active-badge" class="filter-active-badge" hidden>0</span>
+            <span id="filter-chevron" class="filter-chevron" aria-hidden="true">▼</span>
+          </button>
+          <button type="button" id="filter-reset-btn" class="filter-reset-link" data-i18n="searchFilterReset" hidden>絞り込みを解除</button>
+        </div>
+
+        <div id="filter-panel" class="filter-panel" hidden>
+          <!-- 検索対象フィールド (翻訳 / メモ / メール本文: メール本文のみデフォルトオフ) -->
+          <div class="filter-group">
+            <div class="filter-group-title" data-i18n="searchFilterTargetsTitle">検索対象</div>
+            <div class="filter-checkbox-list">
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="target-translations" checked>
+                <span data-i18n="searchTargetTranslations">翻訳</span>
+              </label>
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="target-memos" checked>
+                <span data-i18n="searchTargetMemos">メモ</span>
+              </label>
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="target-email-body">
+                <span data-i18n="searchTargetEmailBody">メール本文</span>
+              </label>
+            </div>
+          </div>
+
+          <hr class="filter-divider">
+
+          <!-- 1. スター付き -->
+          <div class="filter-group">
+            <label class="filter-checkbox-label starred-filter-label">
+              <input type="checkbox" id="filter-starred">
+              <span class="star-glyph" aria-hidden="true">★</span>
+              <span data-i18n="searchFilterStarred">スター付き</span>
+            </label>
+          </div>
+
+          <!-- 2. フォルダ (リスト) -->
+          <div class="filter-group">
+            <div class="filter-group-title" data-i18n="searchFilterFoldersTitle">フォルダ</div>
+            <ul id="folder-facet-list" class="facet-list" role="listbox" aria-multiselectable="true"></ul>
+          </div>
+
+          <!-- 3. 送信者 (リスト) -->
+          <div class="filter-group">
+            <div class="filter-group-title" data-i18n="searchFilterSendersTitle">送信者</div>
+            <ul id="sender-facet-list" class="facet-list" role="listbox" aria-multiselectable="true"></ul>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中央ペイン: 検索結果一覧 -->
+    <main class="center-pane">
+      <header class="results-toolbar">
+        <div class="toolbar-left">
+          <label class="select-all-label">
+            <input type="checkbox" id="select-all-checkbox">
+            <span data-i18n="searchSelectAllPage">すべて選択</span>
+          </label>
+          <span id="results-count-text" class="results-count-text"></span>
+          <div id="loading-indicator" class="loading-indicator" hidden>
+            <span class="mini-spinner" aria-hidden="true"></span>
+            <span id="loading-status-text"></span>
+          </div>
+        </div>
+
+        <div class="toolbar-right">
+          <button type="button" id="bulk-delete-btn" class="btn btn-danger" disabled>
+            <span id="bulk-delete-label"></span>
+          </button>
+
+          <div class="sort-control">
+            <label for="sort-select" class="sort-label" data-i18n="searchSortLabel">並び替え:</label>
+            <select id="sort-select" class="sort-select">
+              <option value="updated_desc" data-i18n="searchSortUpdatedDesc">翻訳・メモの更新日時（新しい順）</option>
+              <option value="date_desc" data-i18n="searchSortDateDesc">メールの受信日時（新しい順）</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <div id="toast-banner" class="toast-banner" role="status" hidden></div>
+
+      <div id="results-scroll-area" class="results-scroll-area">
+        <div id="results-list" class="results-list" role="list"></div>
+        <div id="empty-state" class="empty-state" hidden></div>
+      </div>
+
+      <footer id="pagination-bar" class="pagination-bar" hidden>
+        <div class="pagination-controls">
+          <button type="button" id="page-first-btn" class="btn btn-page" aria-label="First page">«</button>
+          <button type="button" id="page-prev-btn" class="btn btn-page" data-i18n="searchPagePrev">前へ</button>
+          <span id="page-info-text" class="page-info-text"></span>
+          <button type="button" id="page-next-btn" class="btn btn-page" data-i18n="searchPageNext">次へ</button>
+          <button type="button" id="page-last-btn" class="btn btn-page" aria-label="Last page">»</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script src="../i18n.js"></script>
+  <script src="search.js"></script>
+</body>
+</html>

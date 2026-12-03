@@ -96,6 +96,99 @@ const tabToolbarTitleMap = new Map();
 const tabRestoreTimersMap = new Map();
 let globalToolbarTitle = null;
 
+// 検索タブ管理（重複オープン防止）およびジャンプ先保留マップ
+let searchTabId = null;
+let isOpeningSearchTab = false;
+let lastSearchOpenAttemptMs = 0;
+const pendingJumpTargets = new Map(); // headerMessageId -> { targetType, targetId, jumpId, expiresAt }
+let supportedMenuContextsCache = null;
+
+async function getSessionSearchTabId() {
+  if (searchTabId != null) return searchTabId;
+  if (extApi.storage && extApi.storage.session) {
+    try {
+      const res = await extApi.storage.session.get('searchTabId');
+      if (res && typeof res.searchTabId === 'number') {
+        searchTabId = res.searchTabId;
+        return searchTabId;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function setSessionSearchTabId(tabId) {
+  searchTabId = (typeof tabId === 'number') ? tabId : null;
+  if (extApi.storage && extApi.storage.session) {
+    try {
+      if (searchTabId != null) {
+        await extApi.storage.session.set({ searchTabId });
+      } else {
+        await extApi.storage.session.remove('searchTabId');
+      }
+    } catch (_) {}
+  }
+}
+
+async function openOrFocusSearchTab() {
+  const now = Date.now();
+  if (isOpeningSearchTab || (now - lastSearchOpenAttemptMs < 250 && searchTabId != null)) {
+    return;
+  }
+  isOpeningSearchTab = true;
+  lastSearchOpenAttemptMs = now;
+
+  try {
+    const existingId = await getSessionSearchTabId();
+    if (existingId != null && extApi.tabs && extApi.tabs.get && extApi.tabs.update) {
+      try {
+        const existingTab = await extApi.tabs.get(existingId);
+        if (existingTab && existingTab.id != null) {
+          await extApi.tabs.update(existingTab.id, { active: true });
+          if (existingTab.windowId != null && extApi.windows && extApi.windows.update) {
+            await extApi.windows.update(existingTab.windowId, { focused: true }).catch(() => {});
+          }
+          return;
+        }
+      } catch (_) {
+        await setSessionSearchTabId(null);
+      }
+    }
+
+    if (extApi.tabs && extApi.tabs.create) {
+      const created = await extApi.tabs.create({
+        url: extApi.runtime.getURL('search/search.html'),
+        active: true
+      });
+      if (created && typeof created.id === 'number') {
+        await setSessionSearchTabId(created.id);
+        if (created.windowId != null && extApi.windows && extApi.windows.update) {
+          await extApi.windows.update(created.windowId, { focused: true }).catch(() => {});
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[ThunderTranslate] Failed to open or focus search tab:', e);
+  } finally {
+    isOpeningSearchTab = false;
+  }
+}
+
+function getPendingJumpTarget(headerMessageId) {
+  if (!headerMessageId) return null;
+  const entry = pendingJumpTargets.get(headerMessageId);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    pendingJumpTargets.delete(headerMessageId);
+    return null;
+  }
+  return {
+    targetType: entry.targetType,
+    targetId: entry.targetId,
+    jumpId: entry.jumpId
+  };
+}
+
 function clearTabRestoreTimers(tabId) {
   if (tabId == null) return;
   const timers = tabRestoreTimersMap.get(tabId);
@@ -370,7 +463,7 @@ async function sendCommandToTab(tabId, commandObject, targetFrameId = null, isRe
   if (targetFrameId != null) {
     try {
       const res = await extApi.tabs.sendMessage(tabId, commandObject, { frameId: targetFrameId });
-      if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared')) {
+      if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared' || res.status === 'jumped')) {
         tabMessageFrameMap.set(tabId, targetFrameId);
         return res;
       }
@@ -382,7 +475,7 @@ async function sendCommandToTab(tabId, commandObject, targetFrameId = null, isRe
     const cachedFrameId = tabMessageFrameMap.get(tabId);
     try {
       const res = await extApi.tabs.sendMessage(tabId, commandObject, { frameId: cachedFrameId });
-      if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared')) {
+      if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared' || res.status === 'jumped')) {
         return res;
       }
     } catch (_) {
@@ -399,7 +492,7 @@ async function sendCommandToTab(tabId, commandObject, targetFrameId = null, isRe
       for (const frame of sortedFrames) {
         try {
           const res = await extApi.tabs.sendMessage(tabId, commandObject, { frameId: frame.frameId });
-          if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared')) {
+          if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared' || res.status === 'jumped')) {
             tabMessageFrameMap.set(tabId, frame.frameId);
             return res;
           }
@@ -408,10 +501,10 @@ async function sendCommandToTab(tabId, commandObject, targetFrameId = null, isRe
     } catch (_) {}
   }
 
-  // 4. フォールバック (getAllFrames 非対応時のみトップレベルへ1回だけ送信)
+      // 4. フォールバック (getAllFrames 非対応時のみトップレベルへ1回だけ送信)
   try {
     const res = await extApi.tabs.sendMessage(tabId, commandObject);
-    if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared')) {
+    if (res && (res.status === 'started' || res.status === 'restored' || res.status === 'cleared' || res.status === 'jumped')) {
       return res;
     }
   } catch (_) {}
@@ -428,14 +521,82 @@ async function sendCommandToTab(tabId, commandObject, targetFrameId = null, isRe
 }
 
 /* ----------------------------------------------------
- * 5. 初期化およびメニュー多言語化
+ * 5. 初期化およびメニュー・ショートカット多言語化
  * ---------------------------------------------------- */
+function resolveSupportedSearchMenuContexts() {
+  if (supportedMenuContextsCache) {
+    return supportedMenuContextsCache;
+  }
+  const candidates = [
+    'page',
+    'frame',
+    'selection',
+    'link',
+    'editable',
+    'image',
+    'video',
+    'audio',
+    'message_list',
+    'folder_pane',
+    'tab',
+    'tools_menu',
+    'message_display_action_menu',
+    'action_menu',
+    'action'
+  ];
+  const valid = [];
+  if (!extApi.menus || !extApi.menus.create) {
+    return ['page', 'selection'];
+  }
+  for (const ctx of candidates) {
+    const testId = `__tt_ctx_probe_${ctx}`;
+    try {
+      extApi.menus.create({
+        id: testId,
+        title: 'probe',
+        contexts: [ctx]
+      });
+      valid.push(ctx);
+      extApi.menus.remove(testId).catch(() => {});
+    } catch (_) {}
+  }
+  supportedMenuContextsCache = valid.length > 0 ? valid : ['page', 'selection'];
+  return supportedMenuContextsCache;
+}
+
+async function syncSearchCommandShortcut() {
+  if (!extApi.commands || !extApi.commands.update) return;
+  try {
+    const data = await extApi.storage.local.get(['searchShortcutEnabled', 'searchShortcutKey']);
+    const isEnabled = data.searchShortcutEnabled !== false;
+    const rawKey = (data.searchShortcutKey && typeof data.searchShortcutKey === 'string')
+      ? data.searchShortcutKey.trim()
+      : 's';
+    const validKey = /^[a-z0-9]$/i.test(rawKey) ? rawKey.toUpperCase() : 'S';
+
+    if (isEnabled) {
+      await extApi.commands.update({
+        name: 'open-search-tab',
+        shortcut: `Alt+${validKey}`
+      });
+    } else {
+      await extApi.commands.update({
+        name: 'open-search-tab',
+        shortcut: ''
+      }).catch(() => {});
+    }
+  } catch (e) {
+    console.warn('[ThunderTranslate] Failed to sync search command shortcut:', e);
+  }
+}
+
 async function updateContextMenus() {
   i18nInitPromise = I18n.init().catch(() => {});
   await i18nInitPromise;
   try {
     if (extApi.menus) {
       await extApi.menus.removeAll();
+      supportedMenuContextsCache = null;
       extApi.menus.create({
         id: 'gemini-translate-selection',
         title: I18n.getMessage('menuTranslateSelection'),
@@ -451,6 +612,19 @@ async function updateContextMenus() {
         title: I18n.getMessage('btnDelete'),
         contexts: ['page', 'frame', 'selection', 'message_display_action_menu']
       });
+
+      const allSearchContexts = resolveSupportedSearchMenuContexts();
+      extApi.menus.create({
+        id: 'gemini-open-search-tab',
+        title: I18n.getMessage('menuSearchTranslations'),
+        contexts: allSearchContexts
+      });
+    }
+    const mainActionApi = extApi.action || extApi.browserAction;
+    if (mainActionApi && mainActionApi.setTitle) {
+      await mainActionApi.setTitle({
+        title: I18n.getMessage('searchActionTitle')
+      }).catch(() => {});
     }
     if (extApi.messageDisplayAction && extApi.messageDisplayAction.setTitle) {
       tabToolbarTitleMap.clear();
@@ -469,6 +643,7 @@ async function updateContextMenus() {
 
 async function initializeExtension() {
   await registerMessageScripts();
+  await syncSearchCommandShortcut();
   await updateContextMenus();
 
   // 起動時に既に開かれているメッセージがあれば初期状態を1回同期
@@ -500,6 +675,9 @@ if (extApi.storage && extApi.storage.onChanged) {
     }
     if (changes.uiLanguage) {
       await updateContextMenus();
+    }
+    if (changes.searchShortcutEnabled || changes.searchShortcutKey) {
+      await syncSearchCommandShortcut();
     }
     if (changes.maxSavedCount || changes.maxSavedCountEnabled) {
       try {
@@ -535,8 +713,29 @@ if (extApi.storage && extApi.storage.onChanged) {
 }
 
 /* ----------------------------------------------------
- * 6. ツールバーボタン（全文を翻訳）クリックハンドラー
+ * 6. ツールバーボタンクリックハンドラー & ショートカットコマンドハンドラー
  * ---------------------------------------------------- */
+const mainToolbarAction = extApi.action || extApi.browserAction;
+if (mainToolbarAction && mainToolbarAction.onClicked) {
+  mainToolbarAction.onClicked.addListener(async () => {
+    await openOrFocusSearchTab();
+  });
+}
+
+if (extApi.commands && extApi.commands.onCommand) {
+  extApi.commands.onCommand.addListener(async (command) => {
+    if (command === 'open-search-tab') {
+      try {
+        const data = await extApi.storage.local.get('searchShortcutEnabled');
+        if (data && data.searchShortcutEnabled === false) {
+          return;
+        }
+      } catch (_) {}
+      await openOrFocusSearchTab();
+    }
+  });
+}
+
 if (extApi.messageDisplayAction && extApi.messageDisplayAction.onClicked) {
   extApi.messageDisplayAction.onClicked.addListener(async (tab) => {
     try {
@@ -618,6 +817,8 @@ if (extApi.menus && extApi.menus.onClicked) {
       } catch (e) {
         console.error('[ThunderTranslate] Failed to clear all translations:', e);
       }
+    } else if (info.menuItemId === 'gemini-open-search-tab') {
+      await openOrFocusSearchTab();
     }
   });
 }
@@ -659,10 +860,12 @@ async function handleMessageDisplayed(tab, messageOrList) {
     (Array.isArray(savedData.memos) && savedData.memos.length > 0)
   );
   if (tabId != null && hasSavedContent) {
+    const jumpTarget = getPendingJumpTarget(msgId);
     const restorePayload = {
       action: 'RESTORE_TRANSLATIONS_COMMAND',
       headerMessageId: msgId,
-      savedData: savedData
+      savedData: savedData,
+      jumpTarget: jumpTarget
     };
 
     // 1. 即時送信
@@ -672,7 +875,13 @@ async function handleMessageDisplayed(tab, messageOrList) {
     // webNavigation.onCompleted または GET_MESSAGE_CONTEXT で復元が完了するまでのフォールバックとして再送タイマーを設定
     const t1 = setTimeout(async () => {
       if (tabMessageMap.get(tabId) !== msgId) return;
-      const res = await sendCommandToTab(tabId, restorePayload).catch(() => null);
+      const retryPayload = {
+        action: 'RESTORE_TRANSLATIONS_COMMAND',
+        headerMessageId: msgId,
+        savedData: savedData,
+        jumpTarget: getPendingJumpTarget(msgId)
+      };
+      const res = await sendCommandToTab(tabId, retryPayload).catch(() => null);
       if (res && res.status === 'restored') {
         clearTabRestoreTimers(tabId);
       }
@@ -680,7 +889,13 @@ async function handleMessageDisplayed(tab, messageOrList) {
 
     const t2 = setTimeout(async () => {
       if (tabMessageMap.get(tabId) !== msgId) return;
-      await sendCommandToTab(tabId, restorePayload).catch(() => null);
+      const retryPayload = {
+        action: 'RESTORE_TRANSLATIONS_COMMAND',
+        headerMessageId: msgId,
+        savedData: savedData,
+        jumpTarget: getPendingJumpTarget(msgId)
+      };
+      await sendCommandToTab(tabId, retryPayload).catch(() => null);
       clearTabRestoreTimers(tabId);
     }, 450);
 
@@ -737,7 +952,8 @@ if (extApi.webNavigation && extApi.webNavigation.onCompleted) {
           {
             action: 'RESTORE_TRANSLATIONS_COMMAND',
             headerMessageId: msgId,
-            savedData: savedData
+            savedData: savedData,
+            jumpTarget: getPendingJumpTarget(msgId)
           },
           details.frameId
         ).catch(() => null);
@@ -765,6 +981,9 @@ if (extApi.tabs) {
       tabMessageMap.delete(tabId);
       tabMessageFrameMap.delete(tabId);
       tabToolbarTitleMap.delete(tabId);
+      if (searchTabId === tabId) {
+        setSessionSearchTabId(null);
+      }
     });
   }
 }
@@ -1542,6 +1761,316 @@ async function callGeminiApi(apiKey, model, prompt, text, generationConfig = nul
 }
 
 /* ----------------------------------------------------
+ * 10-2. 翻訳・メモ検索タブ用ヘルパー (メタデータ・優先フォルダ選択・メール本文抽出)
+ * ---------------------------------------------------- */
+async function queryAllMessagesByHeaderId(headerMessageId) {
+  if (!headerMessageId || !extApi.messages || typeof extApi.messages.query !== 'function') {
+    return [];
+  }
+  const collected = [];
+  try {
+    let page = await extApi.messages.query({ headerMessageId });
+    if (page && Array.isArray(page.messages)) {
+      collected.push(...page.messages);
+    }
+    let safetyPages = 0;
+    while (page && page.id && extApi.messages.continueList && safetyPages < 5) {
+      safetyPages++;
+      page = await extApi.messages.continueList(page.id);
+      if (page && Array.isArray(page.messages)) {
+        collected.push(...page.messages);
+      }
+    }
+    if (page && page.id && extApi.messages.abortList) {
+      await extApi.messages.abortList(page.id).catch(() => {});
+    }
+  } catch (e) {
+    console.warn('[ThunderTranslate] queryAllMessagesByHeaderId error:', headerMessageId, e);
+  }
+  return collected;
+}
+
+/**
+ * 同一メールが複数フォルダに存在する場合の優先度ランク計算
+ * ランク 1 (最優先): 通常フォルダ (受信トレイ・送信済み・カスタムフォルダ等)
+ * ランク 2 (優先度低): すべてのメール (all)
+ * ランク 3 (優先度最低): ゴミ箱・アーカイブ (trash, archives)
+ */
+function getFolderPriorityRank(folder) {
+  if (!folder) return 1;
+
+  const uses = new Set();
+  if (Array.isArray(folder.specialUse)) {
+    for (const u of folder.specialUse) {
+      if (typeof u === 'string' && u) {
+        uses.add(u.toLowerCase());
+      }
+    }
+  }
+  if (typeof folder.type === 'string' && folder.type) {
+    uses.add(folder.type.toLowerCase());
+  }
+
+  if (uses.has('trash') || uses.has('archives') || uses.has('archive')) {
+    return 3;
+  }
+  if (uses.has('all')) {
+    return 2;
+  }
+
+  // specialUse / type が空の環境向けのフォルダ名フォールバック
+  if (uses.size === 0) {
+    const rawName = (folder.name || '').trim();
+    if (/^(?:trash|deleted items|deleted messages|ゴミ箱|ごみ箱|archive|archives|アーカイブ)$/i.test(rawName)) {
+      return 3;
+    }
+    if (/^(?:all mail|すべてのメール|全てのメール)$/i.test(rawName)) {
+      return 2;
+    }
+  }
+
+  return 1;
+}
+
+function selectPreferredMessageHeader(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return null;
+  let bestMsg = null;
+  let bestRank = 99;
+  for (const msg of messages) {
+    if (!msg) continue;
+    const rank = getFolderPriorityRank(msg.folder);
+    if (rank < bestRank) {
+      bestRank = rank;
+      bestMsg = msg;
+      if (rank === 1) {
+        break;
+      }
+    }
+  }
+  return bestMsg || messages[0];
+}
+
+async function getAccountsNameMap() {
+  const map = new Map();
+  if (!extApi.accounts || typeof extApi.accounts.list !== 'function') {
+    return map;
+  }
+  try {
+    let accounts = null;
+    try {
+      accounts = await extApi.accounts.list(false);
+    } catch (_) {
+      accounts = await extApi.accounts.list();
+    }
+    if (Array.isArray(accounts)) {
+      for (const acc of accounts) {
+        if (acc && acc.id) {
+          map.set(acc.id, acc.name || acc.id);
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[ThunderTranslate] Failed to list accounts:', e);
+  }
+  return map;
+}
+
+function decodeHtmlEntitiesSafe(text) {
+  if (!text || typeof text !== 'string') return '';
+  const namedMap = {
+    nbsp: ' ',
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    copy: '©',
+    reg: '®',
+    ndash: '–',
+    mdash: '—',
+    hellip: '…'
+  };
+  return text.replace(/&(?:#(\d{1,7})|#x([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));/g, (full, dec, hex, named) => {
+    if (dec) {
+      const code = parseInt(dec, 10);
+      if (code >= 0x20 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)) {
+        try {
+          return String.fromCodePoint(code);
+        } catch (_) {}
+      }
+      return '';
+    }
+    if (hex) {
+      const code = parseInt(hex, 16);
+      if (code >= 0x20 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)) {
+        try {
+          return String.fromCodePoint(code);
+        } catch (_) {}
+      }
+      return '';
+    }
+    if (named) {
+      const key = named.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(namedMap, key)) {
+        return namedMap[key];
+      }
+    }
+    return full;
+  });
+}
+
+function extractPlainTextFromHtml(html) {
+  if (!html || typeof html !== 'string') return '';
+  let clean = html.length > 600000 ? html.slice(0, 600000) : html;
+  clean = clean.replace(/<!--[\s\S]*?-->/g, ' ');
+  clean = clean.replace(/<(script|style|head|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  clean = clean.replace(/<br\s*\/?>/gi, '\n');
+  clean = clean.replace(/<\/(?:p|div|tr|li|ul|ol|table|blockquote|section|article|header|footer|pre|h[1-6])>/gi, '\n');
+  clean = clean.replace(/<\/(?:td|th)>/gi, '\t');
+  clean = clean.replace(/<[^>]+>/g, ' ');
+  clean = decodeHtmlEntitiesSafe(clean);
+  clean = clean.replace(INVISIBLE_AND_CONTROL_CHARS_REGEX, '');
+  clean = clean.replace(/\r\n?/g, '\n');
+  clean = clean.replace(/[ \t\u00A0]{2,}/g, ' ');
+  clean = clean.replace(/\n{3,}/g, '\n\n');
+  clean = clean.trim();
+  return clean.length > 200000 ? clean.slice(0, 200000) : clean;
+}
+
+function extractFullBodyTextFromMessagePart(part) {
+  if (!part || typeof part !== 'object') return '';
+  const disposition = (part.disposition || part.contentDisposition || '').toLowerCase();
+  if (disposition.startsWith('attachment')) {
+    return '';
+  }
+
+  const contentType = (part.contentType || '').toLowerCase();
+
+  if (Array.isArray(part.parts) && part.parts.length > 0) {
+    if (contentType.startsWith('multipart/alternative')) {
+      let plainCandidate = '';
+      let htmlCandidate = '';
+      let fallbackCandidate = '';
+      for (const child of part.parts) {
+        if (!child) continue;
+        const childType = (child.contentType || '').toLowerCase();
+        const extracted = extractFullBodyTextFromMessagePart(child);
+        if (!extracted) continue;
+        if (childType.startsWith('text/plain')) {
+          plainCandidate = plainCandidate ? `${plainCandidate}\n\n${extracted}` : extracted;
+        } else if (childType.startsWith('text/html')) {
+          htmlCandidate = htmlCandidate ? `${htmlCandidate}\n\n${extracted}` : extracted;
+        } else {
+          fallbackCandidate = fallbackCandidate ? `${fallbackCandidate}\n\n${extracted}` : extracted;
+        }
+      }
+      return plainCandidate || htmlCandidate || fallbackCandidate;
+    }
+
+    const chunks = [];
+    for (const child of part.parts) {
+      const extracted = extractFullBodyTextFromMessagePart(child);
+      if (extracted) {
+        chunks.push(extracted);
+      }
+    }
+    const joined = chunks.join('\n\n');
+    return joined.length > 200000 ? joined.slice(0, 200000) : joined;
+  }
+
+  if (typeof part.body === 'string' && part.body) {
+    if (contentType.startsWith('text/html')) {
+      return extractPlainTextFromHtml(part.body);
+    }
+    if (contentType.startsWith('text/plain') || contentType === '') {
+      let plain = part.body.length > 300000 ? part.body.slice(0, 300000) : part.body;
+      plain = plain.replace(INVISIBLE_AND_CONTROL_CHARS_REGEX, '').replace(/\r\n?/g, '\n').trim();
+      return plain.length > 200000 ? plain.slice(0, 200000) : plain;
+    }
+  }
+
+  return '';
+}
+
+async function fetchMessageFullBodyText(messageId) {
+  if (messageId == null || !extApi.messages || typeof extApi.messages.getFull !== 'function') {
+    return '';
+  }
+  try {
+    const fullPart = await extApi.messages.getFull(messageId);
+    return extractFullBodyTextFromMessagePart(fullPart);
+  } catch (e) {
+    console.warn('[ThunderTranslate] Failed to getFull message body:', messageId, e);
+    return '';
+  }
+}
+
+async function resolveSingleEmailMetadata(headerMessageId, accountMap, prevCached = null, includeBody = false) {
+  const candidates = await queryAllMessagesByHeaderId(headerMessageId);
+  const msg = selectPreferredMessageHeader(candidates);
+
+  if (!msg) {
+    return {
+      headerMessageId,
+      isDeleted: true,
+      messageId: null,
+      subject: (prevCached && prevCached.subject) ? prevCached.subject : '',
+      author: (prevCached && prevCached.author) ? prevCached.author : '',
+      date: (prevCached && typeof prevCached.date === 'number') ? prevCached.date : 0,
+      flagged: false,
+      accountId: '',
+      accountName: '',
+      folderName: '',
+      folderPath: '',
+      folderKey: '',
+      folderDisplay: '',
+      bodyText: ''
+    };
+  }
+
+  const folder = msg.folder || null;
+  const accountId = (folder && folder.accountId) ? String(folder.accountId) : '';
+  const accountName = accountId && accountMap.has(accountId) ? accountMap.get(accountId) : '';
+  const folderName = (folder && folder.name) ? String(folder.name) : '';
+  const folderPath = (folder && folder.path) ? String(folder.path) : folderName;
+  const displayFolderPart = folderName || folderPath;
+  const folderDisplay = accountName && displayFolderPart
+    ? `${accountName} / ${displayFolderPart}`
+    : (displayFolderPart || accountName || '');
+  const folderKey = (accountId || folderPath) ? `${accountId}::${folderPath}` : '';
+
+  let timestamp = 0;
+  if (msg.date) {
+    const parsed = new Date(msg.date).getTime();
+    if (Number.isFinite(parsed)) {
+      timestamp = parsed;
+    }
+  }
+
+  let bodyText = '';
+  if (includeBody && msg.id != null) {
+    bodyText = await fetchMessageFullBodyText(msg.id);
+  }
+
+  return {
+    headerMessageId,
+    isDeleted: false,
+    messageId: msg.id,
+    subject: typeof msg.subject === 'string' ? msg.subject : '',
+    author: typeof msg.author === 'string' ? msg.author : '',
+    date: timestamp,
+    flagged: Boolean(msg.flagged),
+    accountId,
+    accountName,
+    folderName,
+    folderPath,
+    folderKey,
+    folderDisplay,
+    bodyText
+  };
+}
+
+/* ----------------------------------------------------
  * 11. メッセージハンドラー
  * ---------------------------------------------------- */
 extApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -1552,6 +2081,8 @@ extApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   const optionsPageUrlPrefix = extApi.runtime.getURL('options/options.html');
   const isFromOptionsPage = Boolean(sender.url && sender.url.startsWith(optionsPageUrlPrefix));
+  const searchPageUrlPrefix = extApi.runtime.getURL('search/search.html');
+  const isFromSearchPage = Boolean(sender.url && sender.url.startsWith(searchPageUrlPrefix));
 
   const handleAsync = async () => {
     switch (message.action) {
@@ -1585,7 +2116,316 @@ extApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         await updateToolbarButtonTitle(tabId, headerMessageId, savedData);
 
-        return { headerMessageId, savedData };
+        const jumpTarget = getPendingJumpTarget(headerMessageId);
+        return { headerMessageId, savedData, jumpTarget };
+      }
+
+      case 'OPEN_SEARCH_TAB': {
+        await openOrFocusSearchTab();
+        return { success: true };
+      }
+
+      case 'REGISTER_SEARCH_TAB': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        if (sender.tab && typeof sender.tab.id === 'number') {
+          await setSessionSearchTabId(sender.tab.id);
+        }
+        return { success: true };
+      }
+
+      case 'SEARCH_GET_ALL_RECORDS': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        const all = await extApi.storage.local.get(null);
+        const records = [];
+        const metaCache = (all && all.searchMetaCache && typeof all.searchMetaCache === 'object')
+          ? all.searchMetaCache
+          : {};
+
+        for (const [k, v] of Object.entries(all || {})) {
+          if (!k.startsWith('translations_') || !v || typeof v !== 'object') continue;
+          const headerMessageId = k.slice('translations_'.length);
+          if (!headerMessageId) continue;
+
+          const hasFull = Boolean(v.fullTranslation && v.fullTranslation.translatedText);
+          const hasPartial = Array.isArray(v.partialTranslations) && v.partialTranslations.length > 0;
+          const hasMemos = Array.isArray(v.memos) && v.memos.length > 0;
+          if (!hasFull && !hasPartial && !hasMemos) continue;
+
+          let updatedAt = 0;
+          if (typeof v.updatedAt === 'number' && Number.isFinite(v.updatedAt)) {
+            updatedAt = v.updatedAt;
+          } else if (typeof v.createdAt === 'number' && Number.isFinite(v.createdAt)) {
+            updatedAt = v.createdAt;
+          }
+
+          records.push({
+            headerMessageId,
+            fullTranslation: v.fullTranslation || null,
+            partialTranslations: Array.isArray(v.partialTranslations) ? v.partialTranslations : [],
+            memos: Array.isArray(v.memos) ? v.memos : [],
+            updatedAt,
+            createdAt: typeof v.createdAt === 'number' ? v.createdAt : updatedAt,
+            visibilityMode: v.visibilityMode || 'visible'
+          });
+        }
+
+        return {
+          success: true,
+          records,
+          metaCache
+        };
+      }
+
+      case 'SEARCH_FETCH_METADATA_BATCH': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        const ids = Array.isArray(message.headerMessageIds) ? message.headerMessageIds : [];
+        const includeBody = Boolean(message.includeBody);
+        const prevCacheMap = (message.prevCacheMap && typeof message.prevCacheMap === 'object')
+          ? message.prevCacheMap
+          : {};
+
+        const accountMap = await getAccountsNameMap();
+        const CONCURRENCY = 5;
+        const results = {};
+
+        for (let i = 0; i < ids.length; i += CONCURRENCY) {
+          const chunk = ids.slice(i, i + CONCURRENCY);
+          const resolvedChunk = await Promise.all(
+            chunk.map((id) =>
+              resolveSingleEmailMetadata(id, accountMap, prevCacheMap[id] || null, includeBody)
+            )
+          );
+          for (const item of resolvedChunk) {
+            if (item && item.headerMessageId) {
+              results[item.headerMessageId] = item;
+            }
+          }
+        }
+
+        return {
+          success: true,
+          metadataMap: results
+        };
+      }
+
+      case 'SEARCH_FETCH_BODIES_BATCH': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        const items = Array.isArray(message.items) ? message.items : [];
+        const CONCURRENCY = 5;
+        const bodies = {};
+
+        for (let i = 0; i < items.length; i += CONCURRENCY) {
+          const chunk = items.slice(i, i + CONCURRENCY);
+          await Promise.all(
+            chunk.map(async (entry) => {
+              if (!entry || !entry.headerMessageId) return;
+              let msgIdNum = typeof entry.messageId === 'number' ? entry.messageId : null;
+              if (msgIdNum == null) {
+                const candidates = await queryAllMessagesByHeaderId(entry.headerMessageId);
+                const preferred = selectPreferredMessageHeader(candidates);
+                if (preferred && typeof preferred.id === 'number') {
+                  msgIdNum = preferred.id;
+                }
+              }
+              bodies[entry.headerMessageId] = msgIdNum != null
+                ? await fetchMessageFullBodyText(msgIdNum)
+                : '';
+            })
+          );
+        }
+
+        return {
+          success: true,
+          bodies
+        };
+      }
+
+      case 'SEARCH_SAVE_META_CACHE': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        const incoming = (message.metaCache && typeof message.metaCache === 'object')
+          ? message.metaCache
+          : {};
+        await withStorageLock('searchMetaCache', async () => {
+          const sanitizedCache = {};
+          for (const [id, meta] of Object.entries(incoming)) {
+            if (!id || !meta || typeof meta !== 'object') continue;
+            sanitizedCache[id] = {
+              isDeleted: Boolean(meta.isDeleted),
+              subject: typeof meta.subject === 'string' ? meta.subject : '',
+              author: typeof meta.author === 'string' ? meta.author : '',
+              date: typeof meta.date === 'number' ? meta.date : 0,
+              flagged: Boolean(meta.flagged),
+              accountId: typeof meta.accountId === 'string' ? meta.accountId : '',
+              accountName: typeof meta.accountName === 'string' ? meta.accountName : '',
+              folderName: typeof meta.folderName === 'string' ? meta.folderName : '',
+              folderPath: typeof meta.folderPath === 'string' ? meta.folderPath : '',
+              folderKey: typeof meta.folderKey === 'string' ? meta.folderKey : '',
+              folderDisplay: typeof meta.folderDisplay === 'string' ? meta.folderDisplay : ''
+            };
+          }
+          await extApi.storage.local.set({ searchMetaCache: sanitizedCache });
+        });
+        return { success: true };
+      }
+
+      case 'OPEN_SEARCH_RESULT_MESSAGE': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        const { headerMessageId, messageId, jumpTarget } = message;
+        if (!headerMessageId) {
+          return { success: false, error: 'Missing headerMessageId' };
+        }
+
+        // 1. 代表メールの最新実在確認（優先度ルール適用）
+        let targetMsg = null;
+        const candidates = await queryAllMessagesByHeaderId(headerMessageId);
+        if (candidates.length > 0) {
+          targetMsg = selectPreferredMessageHeader(candidates);
+        } else if (typeof messageId === 'number' && extApi.messages && extApi.messages.get) {
+          targetMsg = await extApi.messages.get(messageId).catch(() => null);
+        }
+
+        if (!targetMsg || typeof targetMsg.id !== 'number') {
+          return { success: false, isDeleted: true };
+        }
+
+        // 2. 非表示モードだった場合は自動で表示状態へ切り替える（要件 ②-E）
+        const storageKey = `translations_${headerMessageId}`;
+        let updatedRecord = null;
+        await withStorageLock(storageKey, async () => {
+          const data = await extApi.storage.local.get(storageKey);
+          const record = data[storageKey] || null;
+          if (record) {
+            let changed = false;
+            if (record.visibilityMode && record.visibilityMode !== 'visible') {
+              record.visibilityMode = 'visible';
+              changed = true;
+            }
+            if (record.fullTranslation && record.fullTranslation.hidden) {
+              record.fullTranslation.hidden = false;
+              changed = true;
+            }
+            if (changed) {
+              await extApi.storage.local.set({ [storageKey]: record });
+            }
+            updatedRecord = record;
+          }
+        });
+
+        // 3. ジャンプ先カード情報を登録
+        const jumpId = `jmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const resolvedJump = {
+          targetType: (jumpTarget && jumpTarget.targetType) ? jumpTarget.targetType : 'any',
+          targetId: (jumpTarget && jumpTarget.targetId) ? jumpTarget.targetId : null,
+          jumpId,
+          expiresAt: Date.now() + 8000
+        };
+        pendingJumpTargets.set(headerMessageId, resolvedJump);
+
+        // 4. 標準検索と同様に新しいタブでメールを開く
+        let openedTab = null;
+        if (extApi.messageDisplay && extApi.messageDisplay.open) {
+          try {
+            openedTab = await extApi.messageDisplay.open({
+              messageId: targetMsg.id,
+              location: 'tab',
+              active: true
+            });
+          } catch (_) {
+            openedTab = await extApi.messageDisplay.open({
+              messageId: targetMsg.id,
+              active: true
+            });
+          }
+        }
+
+        if (openedTab && openedTab.windowId != null && extApi.windows && extApi.windows.update) {
+          await extApi.windows.update(openedTab.windowId, { focused: true }).catch(() => {});
+        }
+
+        // 既に同一メールが開かれていたタブにフォーカスした場合も確実にスクロール・表示同期させる
+        if (openedTab && typeof openedTab.id === 'number' && updatedRecord) {
+          tabMessageMap.set(openedTab.id, headerMessageId);
+          await updateToolbarButtonTitle(openedTab.id, headerMessageId, updatedRecord);
+          await sendCommandToTab(openedTab.id, {
+            action: 'RESTORE_TRANSLATIONS_COMMAND',
+            headerMessageId,
+            savedData: updatedRecord,
+            jumpTarget: {
+              targetType: resolvedJump.targetType,
+              targetId: resolvedJump.targetId,
+              jumpId: resolvedJump.jumpId
+            }
+          }).catch(() => null);
+        }
+
+        return { success: true };
+      }
+
+      case 'DELETE_SEARCH_RECORDS_BULK': {
+        if (!isFromSearchPage) {
+          return { success: false, error: 'Unauthorized sender context' };
+        }
+        const ids = Array.isArray(message.headerMessageIds) ? message.headerMessageIds : [];
+        if (ids.length === 0) {
+          return { success: true, deletedCount: 0 };
+        }
+
+        let deletedCount = 0;
+        for (const id of ids) {
+          if (!id || typeof id !== 'string') continue;
+          const key = `translations_${id}`;
+          await withStorageLock(key, async () => {
+            if (savedTimestampsCache) {
+              savedTimestampsCache.delete(key);
+            }
+            await extApi.storage.local.remove(key);
+            deletedCount++;
+          });
+
+          // 現在表示中のメールタブがあれば画面上の翻訳・メモも即時クリア
+          for (const [openTabId, openMsgId] of tabMessageMap.entries()) {
+            if (openMsgId === id) {
+              await updateToolbarButtonTitle(openTabId, id, null);
+              await sendCommandToTab(openTabId, {
+                action: 'CLEAR_ALL_TRANSLATIONS_AND_MEMOS_COMMAND',
+                headerMessageId: id
+              }).catch(() => null);
+            }
+          }
+        }
+
+        await withStorageLock('searchMetaCache', async () => {
+          const data = await extApi.storage.local.get('searchMetaCache');
+          const cacheObj = (data && data.searchMetaCache && typeof data.searchMetaCache === 'object')
+            ? data.searchMetaCache
+            : null;
+          if (cacheObj) {
+            let modified = false;
+            for (const id of ids) {
+              if (Object.prototype.hasOwnProperty.call(cacheObj, id)) {
+                delete cacheObj[id];
+                modified = true;
+              }
+            }
+            if (modified) {
+              await extApi.storage.local.set({ searchMetaCache: cacheObj });
+            }
+          }
+        });
+
+        return { success: true, deletedCount };
       }
 
       case 'TRANSLATE_TEXT': {

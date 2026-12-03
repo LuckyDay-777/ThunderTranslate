@@ -21,11 +21,18 @@ $files = @(
     "options/options.html",
     "options/options.js",
     "options/options.css",
+    "search/search.html",
+    "search/search.js",
+    "search/search.css",
     "icons/icon-16.png",
     "icons/icon-32.png",
     "icons/icon-64.png",
     "icons/icon-128.png",
-    "icons/icon-256.png"
+    "icons/icon-256.png",
+    "icons/search-light-16.png",
+    "icons/search-light-32.png",
+    "icons/search-dark-16.png",
+    "icons/search-dark-32.png"
 )
 
 foreach ($f in $files) {

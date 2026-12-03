@@ -25,16 +25,27 @@ ThunderTranslate は、Google の Gemini API を使用し、Thunderbird 内で�
 - 翻訳カードと同様に本文内の該当箇所に配置され、自動保存されます。
 - メモデータはすべて Thunderbird のローカルプロファイル（`browser.storage.local`）に保存され、外部APIやサーバーへ送信されることは一切ありません。
 
-### 3. 高度なセキュリティ設計
+### 3. 翻訳・メモ検索タブ機能（v1.9.1）
+- メインツールバーボタン・右クリックメニュー・ショートカットキー（デフォルト `Alt + s`、設定画面でカスタマイズ可能）から専用検索タブを起動可能。
+- スペース区切り AND 検索・大文字小文字無視・`-単語` 除外検索、対象フィールド選択（翻訳／メモ／メール本文）、スター付き・フォルダ（アカウント名付き）・送信者による絞り込み、および一括削除に対応。
+- 検索結果からメールを開くと、非表示モードの自動解除および該当カードへの自動スクロール＆一時ハイライトを行います。
+
+### 4. 高度なセキュリティ設計
 - **ゼロ幅文字・不可視文字サニタイズ**: メール本文に潜む不正な不可視トラッカーや制御文字をAI送信前に自動除去。
 - **強固なAPIキー暗号化**: 登録した Gemini API キーは、Web Crypto API（PBKDF2 100,000回反復 + AES-GCM 256-bit）により、ユーザー独自のPINコードで暗号化して保存。
 - **Closed Shadow DOM の採用**: メール自体のCSSや外部スクリプトの影響を完全に遮断した閉鎖環境でカードを描画。
 - **審査ポリシー対応**: `innerHTML`, `outerHTML`, `document.write`, `eval` は一切使用していません。
 - **Experiment API 不使用**: 公式標準の WebExtension / MailExtension API のみで動作します。
 
-### 4. プライバシー保護
+### 5. プライバシー保護
 - 開発者サーバーや第三者へのデータ送信・テレメトリ収集は一切ありません。
 - ユーザーが明示的に翻訳を要求したテキストのみが、Google Generative Language API（`https://generativelanguage.googleapis.com`）へダイレクトに送信されます。
+
+---
+
+## 既知の不具合
+
+- **ダークテーマ時のメインツールバー検索ボタンアイコン表示**: Thunderbird 統合ツールバー（Unified Toolbar）における `theme_icons` の仕様・不具合により、ダークテーマ使用時にもライトテーマ用の検索アイコンが表示される場合があります（Thunderbird 本体側の修正待ち）。
 
 ---
 
@@ -83,6 +94,7 @@ PowerShell 環境でプロジェクトルートにある `build_xpi.ps1` を実�
 ├── background.js              # バックグラウンドサービスロジック
 ├── crypto.js                  # Web Crypto API 暗号化・PIN管理モジュール
 ├── i18n.js                    # 多言語対応ヘルパー
+├── model_capabilities.js      # モデル別パラメータ対応判定モジュール
 ├── content/
 │   ├── content.js             # メール本文へのインライン描画・UIロジック
 │   └── content.css            # Closed Shadow DOM 外枠用スタイル
@@ -90,7 +102,11 @@ PowerShell 環境でプロジェクトルートにある `build_xpi.ps1` を実�
 │   ├── options.html           # 設定画面 HTML
 │   ├── options.js             # 設定画面 ロジック
 │   └── options.css            # 設定画面 スタイル
-├── icons/                     # アドオン各種サイズアイコン (16/32/64/128/256/512)
+├── search/
+│   ├── search.html            # 翻訳・メモ検索タブ HTML
+│   ├── search.js              # 翻訳・メモ検索タブ ロジック
+│   └── search.css             # 翻訳・メモ検索タブ スタイル
+├── icons/                     # アドオン・検索ボタン用アイコン
 ├── _locales/
 │   ├── ja/messages.json       # 日本語リソース
 │   └── en/messages.json       # 英語リソース

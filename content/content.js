@@ -20,6 +20,9 @@
 
   // 1.① 偽造翻訳カード（UIスプーフィング）対策: アドオン自身が生成した正規DOM要素のみを登録する WeakSet
   const authenticAddonElements = new WeakSet();
+  // Closed Shadow DOM 内のカード surface 要素参照（検索ジャンプ時の一時ハイライト用）
+  const cardSurfaceMap = new WeakMap();
+  const executedJumpIds = new Set();
 
   // 2.① & 2.② 前処理最大バイト数・DOM走査上限設定
   let maxTranslationChars = 50000;
@@ -37,6 +40,8 @@
   let shortcutKey = 't';
   let memoShortcutEnabled = true;
   let memoShortcutKey = 'm';
+  let searchShortcutEnabled = true;
+  let searchShortcutKey = 's';
 
   // 右クリック位置の保持（範囲未選択での「メモを追加」用）
   let lastContextMenuRange = null;
@@ -281,7 +286,37 @@
     .gemini-pin-btn-submit:hover {
       background: #1557b0;
     }
+    @keyframes gemini-search-pulse {
+      0% {
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.85), 0 4px 18px rgba(245, 158, 11, 0.45);
+        background-color: #fef3c7;
+      }
+      65% {
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.65), 0 4px 14px rgba(245, 158, 11, 0.3);
+      }
+      100% {
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      }
+    }
+    .gemini-trans-card-surface.is-search-highlight {
+      animation: gemini-search-pulse 2.6s ease-out forwards;
+    }
     @media (prefers-color-scheme: dark) {
+      @keyframes gemini-search-pulse-dark {
+        0% {
+          box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.85), 0 4px 18px rgba(251, 191, 36, 0.45);
+          background-color: #3b2f13;
+        }
+        65% {
+          box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.6), 0 4px 14px rgba(251, 191, 36, 0.3);
+        }
+        100% {
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        }
+      }
+      .gemini-trans-card-surface.is-search-highlight {
+        animation: gemini-search-pulse-dark 2.6s ease-out forwards;
+      }
       .gemini-trans-card-surface {
         background-color: #1e2638;
         border-color: #2b3955;
@@ -750,6 +785,7 @@
     surface.appendChild(header);
     surface.appendChild(body);
     shadow.appendChild(surface);
+    cardSurfaceMap.set(block, surface);
 
     block.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -959,6 +995,7 @@
     surface.appendChild(header);
     surface.appendChild(textarea);
     shadow.appendChild(surface);
+    cardSurfaceMap.set(block, surface);
 
     block.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -1157,6 +1194,21 @@
     if (count > 0) {
       showToast((typeof I18n !== 'undefined') ? I18n.getMessage('toastDeleteSuccess') : '翻訳を削除しました。');
     }
+  }
+
+  function clearAllTranslationsAndMemosFromDom() {
+    lastRestoredMessageId = null;
+    currentVisibilityMode = 'visible';
+    neutralizeSpoofedAddonElements(document.body);
+    const blocks = document.querySelectorAll('.gemini-trans-block');
+    blocks.forEach((block) => {
+      if (!authenticAddonElements.has(block)) return;
+      const prevBr = block.previousSibling;
+      const nextBr = block.nextSibling;
+      if (prevBr && prevBr.nodeName === 'BR') prevBr.remove();
+      if (nextBr && nextBr.nodeName === 'BR') nextBr.remove();
+      block.remove();
+    });
   }
 
   /* ----------------------------------------------------
@@ -2615,25 +2667,124 @@
     return true;
   }
 
-  function scheduleRestoreWithRetry(savedData) {
+  function findJumpTargetBlock(jumpTarget) {
+    if (!document.body || !jumpTarget) return null;
+    neutralizeSpoofedAddonElements(document.body);
+
+    const targetType = jumpTarget.targetType || 'any';
+    const targetId = jumpTarget.targetId ? String(jumpTarget.targetId) : null;
+
+    if (targetType === 'full') {
+      const full = findAuthenticFullTransBlock();
+      if (full) return full;
+    } else if (targetType === 'partial' && targetId) {
+      const transBlocks = document.body.querySelectorAll('.gemini-trans-block:not(.gemini-memo-block)');
+      for (const b of transBlocks) {
+        if (authenticAddonElements.has(b) && b.getAttribute('data-gemini-id') === targetId) {
+          return b;
+        }
+      }
+    } else if (targetType === 'memo' && targetId) {
+      const memoBlocks = document.body.querySelectorAll('.gemini-memo-block');
+      for (const m of memoBlocks) {
+        if (authenticAddonElements.has(m) && m.getAttribute('data-gemini-memo-id') === targetId) {
+          return m;
+        }
+      }
+    }
+
+    // フォールバック（メール本文ヒット時など）: 全文翻訳または最初の正規カード
+    const fallbackFull = findAuthenticFullTransBlock();
+    if (fallbackFull) return fallbackFull;
+
+    const allBlocks = document.body.querySelectorAll('.gemini-trans-block');
+    for (const b of allBlocks) {
+      if (authenticAddonElements.has(b)) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  function executeJumpToCard(jumpTarget) {
+    if (!jumpTarget) return false;
+    if (jumpTarget.jumpId && executedJumpIds.has(jumpTarget.jumpId)) {
+      return true;
+    }
+
+    // 非表示モードだった場合は自動で表示状態へ切り替える（要件 ②-E）
+    if (currentVisibilityMode !== 'visible') {
+      applyVisibilityMode('visible');
+      safeSendMessage({
+        action: 'UPDATE_TRANSLATION_VISIBILITY_MODE',
+        headerMessageId: currentMessageId,
+        mode: 'visible'
+      }).catch(() => {});
+    }
+
+    const targetBlock = findJumpTargetBlock(jumpTarget);
+    if (!targetBlock || !targetBlock.isConnected) {
+      return false;
+    }
+
+    if (jumpTarget.jumpId) {
+      executedJumpIds.add(jumpTarget.jumpId);
+      if (executedJumpIds.size > 50) {
+        const firstKey = executedJumpIds.values().next().value;
+        executedJumpIds.delete(firstKey);
+      }
+    }
+
+    requestAnimationFrame(() => {
+      try {
+        targetBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (_) {
+        targetBlock.scrollIntoView();
+      }
+      const surface = cardSurfaceMap.get(targetBlock);
+      if (surface) {
+        surface.classList.remove('is-search-highlight');
+        void surface.offsetWidth;
+        surface.classList.add('is-search-highlight');
+        setTimeout(() => {
+          surface.classList.remove('is-search-highlight');
+        }, 2800);
+      }
+    });
+
+    return true;
+  }
+
+  function scheduleRestoreWithRetry(savedData, jumpTarget = null) {
     if (!savedData) return;
     if (pendingRestoreRetryTimer) {
       clearTimeout(pendingRestoreRetryTimer);
       pendingRestoreRetryTimer = null;
     }
     const ok = restoreSavedTranslations(savedData);
-    if (!ok) {
-      pendingRestoreRetryTimer = setTimeout(() => {
-        pendingRestoreRetryTimer = null;
-        const ok2 = restoreSavedTranslations(savedData);
-        if (!ok2) {
-          pendingRestoreRetryTimer = setTimeout(() => {
-            pendingRestoreRetryTimer = null;
-            restoreSavedTranslations(savedData);
-          }, 300);
-        }
-      }, 120);
+    if (ok) {
+      if (jumpTarget) {
+        executeJumpToCard(jumpTarget);
+      }
+      return;
     }
+    pendingRestoreRetryTimer = setTimeout(() => {
+      pendingRestoreRetryTimer = null;
+      const ok2 = restoreSavedTranslations(savedData);
+      if (ok2) {
+        if (jumpTarget) {
+          executeJumpToCard(jumpTarget);
+        }
+      } else {
+        pendingRestoreRetryTimer = setTimeout(() => {
+          pendingRestoreRetryTimer = null;
+          const ok3 = restoreSavedTranslations(savedData);
+          if (ok3 && jumpTarget) {
+            executeJumpToCard(jumpTarget);
+          }
+        }, 300);
+      }
+    }, 120);
   }
 
   /* ----------------------------------------------------
@@ -2654,7 +2805,9 @@
         }
         if (message.savedData) {
           lastRestoredMessageId = currentMessageId;
-          scheduleRestoreWithRetry(message.savedData);
+          scheduleRestoreWithRetry(message.savedData, message.jumpTarget || null);
+        } else if (message.jumpTarget) {
+          executeJumpToCard(message.jumpTarget);
         }
         sendResponse({ status: 'restored' });
         return false;
@@ -2716,6 +2869,12 @@
         return false;
       }
 
+      if (message.action === 'CLEAR_ALL_TRANSLATIONS_AND_MEMOS_COMMAND') {
+        clearAllTranslationsAndMemosFromDom();
+        sendResponse({ status: 'cleared' });
+        return false;
+      }
+
       return false;
     });
   }
@@ -2735,7 +2894,7 @@
       }
       if (ctx && ctx.savedData) {
         lastRestoredMessageId = currentMessageId;
-        scheduleRestoreWithRetry(ctx.savedData);
+        scheduleRestoreWithRetry(ctx.savedData, ctx.jumpTarget || null);
       }
     } catch (_) {
     } finally {
@@ -2750,6 +2909,8 @@
         'shortcutKey',
         'memoShortcutEnabled',
         'memoShortcutKey',
+        'searchShortcutEnabled',
+        'searchShortcutKey',
         'uiLanguage',
         'maxTranslationChars'
       ]);
@@ -2765,6 +2926,12 @@
         }
         if (data.memoShortcutKey && typeof data.memoShortcutKey === 'string') {
           memoShortcutKey = data.memoShortcutKey.toLowerCase();
+        }
+        if (data.searchShortcutEnabled !== undefined) {
+          searchShortcutEnabled = data.searchShortcutEnabled !== false;
+        }
+        if (data.searchShortcutKey && typeof data.searchShortcutKey === 'string') {
+          searchShortcutKey = data.searchShortcutKey.toLowerCase();
         }
         if (typeof data.maxTranslationChars === 'number' && data.maxTranslationChars >= 1000) {
           maxTranslationChars = data.maxTranslationChars;
@@ -2805,6 +2972,14 @@
           memoShortcutKey = (changes.memoShortcutKey.newValue && typeof changes.memoShortcutKey.newValue === 'string')
             ? changes.memoShortcutKey.newValue.toLowerCase()
             : 'm';
+        }
+        if (changes.searchShortcutEnabled !== undefined) {
+          searchShortcutEnabled = changes.searchShortcutEnabled.newValue !== false;
+        }
+        if (changes.searchShortcutKey !== undefined) {
+          searchShortcutKey = (changes.searchShortcutKey.newValue && typeof changes.searchShortcutKey.newValue === 'string')
+            ? changes.searchShortcutKey.newValue.toLowerCase()
+            : 's';
         }
         if (changes.maxTranslationChars !== undefined) {
           const val = changes.maxTranslationChars.newValue;
@@ -2866,6 +3041,13 @@
         e.preventDefault();
         e.stopPropagation();
         addMemoCard();
+        return;
+      }
+
+      if (searchShortcutEnabled && pressedKey === searchShortcutKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        safeSendMessage({ action: 'OPEN_SEARCH_TAB' }).catch(() => {});
       }
     },
     true

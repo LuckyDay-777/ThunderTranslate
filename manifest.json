@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "ja",
   "name": "__MSG_extensionName__",
-  "version": "1.8.5",
+  "version": "1.9.1",
   "description": "__MSG_extensionDescription__",
   "browser_specific_settings": {
     "gecko": {
@@ -21,6 +21,7 @@
     "storage",
     "menus",
     "messagesRead",
+    "accountsRead",
     "scripting",
     "webNavigation"
   ],
@@ -35,11 +36,39 @@
       "background.js"
     ]
   },
+  "action": {
+    "default_title": "__MSG_searchActionTitle__",
+    "default_icon": {
+      "16": "icons/search-light-16.png",
+      "32": "icons/search-light-32.png"
+    },
+    "theme_icons": [
+      {
+        "dark": "icons/search-light-16.png",
+        "light": "icons/search-dark-16.png",
+        "size": 16
+      },
+      {
+        "dark": "icons/search-light-32.png",
+        "light": "icons/search-dark-32.png",
+        "size": 32
+      }
+    ],
+    "allowed_spaces": ["mail"]
+  },
   "message_display_action": {
     "default_title": "__MSG_actionTitle__",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
+    }
+  },
+  "commands": {
+    "open-search-tab": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "__MSG_cmdOpenSearchTab__"
     }
   },
   "web_accessible_resources": [

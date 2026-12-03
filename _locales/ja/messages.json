@@ -629,5 +629,258 @@
   "helpMemoShortcut": {
     "message": "アルファベットまたは数字を1文字指定してください（デフォルト: m）。",
     "description": "メモショートカットキーヘルプ文"
+  },
+  "searchActionTitle": {
+    "message": "翻訳・メモを検索",
+    "description": "メインツールバーボタン: 翻訳・メモ検索"
+  },
+  "menuSearchTranslations": {
+    "message": "翻訳・メモを検索",
+    "description": "右クリックメニュー: 翻訳・メモを検索"
+  },
+  "cmdOpenSearchTab": {
+    "message": "翻訳・メモ検索タブを開く",
+    "description": "ショートカットコマンド説明: 翻訳・メモ検索タブを開く"
+  },
+  "checkboxEnableSearchShortcut": {
+    "message": "ショートカットキーによる翻訳・メモ検索を有効にする",
+    "description": "検索ショートカット有効化チェックボックス"
+  },
+  "labelSearchShortcutCombination": {
+    "message": "翻訳・メモ検索ショートカットキーの組み合わせ:",
+    "description": "検索ショートカットキー入力ラベル"
+  },
+  "helpSearchShortcut": {
+    "message": "アルファベットまたは数字を1文字指定してください（デフォルト: s）。",
+    "description": "検索ショートカットキーヘルプ文"
+  },
+  "searchPageTitle": {
+    "message": "翻訳・メモを検索 - ThunderTranslate",
+    "description": "検索タブタイトル"
+  },
+  "searchInputPlaceholder": {
+    "message": "翻訳・メモを検索... (スペース区切りでAND、-単語で除外)",
+    "description": "検索入力欄プレースホルダー"
+  },
+  "searchBtnLabel": {
+    "message": "検索",
+    "description": "検索ボタンラベル"
+  },
+  "searchFilterToggle": {
+    "message": "絞り込み条件",
+    "description": "絞り込み条件折りたたみ見出し"
+  },
+  "searchFilterTargetsTitle": {
+    "message": "検索対象",
+    "description": "検索対象フィールド見出し"
+  },
+  "searchTargetTranslations": {
+    "message": "翻訳",
+    "description": "検索対象: 翻訳"
+  },
+  "searchTargetMemos": {
+    "message": "メモ",
+    "description": "検索対象: メモ"
+  },
+  "searchTargetEmailBody": {
+    "message": "メール本文",
+    "description": "検索対象: メール本文"
+  },
+  "searchFilterStarred": {
+    "message": "スター付き",
+    "description": "絞り込み: スター付き"
+  },
+  "searchFilterFoldersTitle": {
+    "message": "フォルダ",
+    "description": "絞り込み: フォルダ見出し"
+  },
+  "searchFilterSendersTitle": {
+    "message": "送信者",
+    "description": "絞り込み: 送信者見出し"
+  },
+  "searchFilterReset": {
+    "message": "絞り込みを解除",
+    "description": "絞り込み解除ボタン"
+  },
+  "searchFilterEmpty": {
+    "message": "該当なし",
+    "description": "ファセット候補なし"
+  },
+  "searchSortLabel": {
+    "message": "並び替え:",
+    "description": "並び替えラベル"
+  },
+  "searchSortUpdatedDesc": {
+    "message": "翻訳・メモの更新日時（新しい順）",
+    "description": "ソート: 更新日時降順"
+  },
+  "searchSortDateDesc": {
+    "message": "メールの受信日時（新しい順）",
+    "description": "ソート: 受信日時降順"
+  },
+  "searchSelectAllPage": {
+    "message": "すべて選択",
+    "description": "ページ内全選択チェックボックス"
+  },
+  "searchDeleteSelected": {
+    "message": "一括削除 ($1)",
+    "description": "一括削除ボタン",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchResultsCount": {
+    "message": "$1 件のメール",
+    "description": "検索結果件数表示",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchLoadingMetadata": {
+    "message": "メール情報を更新中... ($1 / $2)",
+    "description": "メタデータ段階取得プログレス",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" }
+    }
+  },
+  "searchLoadingBodies": {
+    "message": "メール本文を取得中... ($1 / $2)",
+    "description": "メール本文取得プログレス",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" }
+    }
+  },
+  "searchEmptyState": {
+    "message": "条件に一致する翻訳・メモは見つかりませんでした。",
+    "description": "検索結果0件表示"
+  },
+  "searchNoTargetsSelected": {
+    "message": "検索対象（翻訳・メモ・メール本文）を1つ以上選択してください。",
+    "description": "検索対象未選択メッセージ"
+  },
+  "searchNoSavedRecords": {
+    "message": "保存されている翻訳・メモはまだありません。",
+    "description": "保存データ0件メッセージ"
+  },
+  "searchBadgeFull": {
+    "message": "全文翻訳",
+    "description": "バッジ: 全文翻訳"
+  },
+  "searchBadgePartial": {
+    "message": "部分翻訳 $1",
+    "description": "バッジ: 部分翻訳件数",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchBadgeMemo": {
+    "message": "メモ $1",
+    "description": "バッジ: メモ件数",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchBadgeDeleted": {
+    "message": "元メール削除済み",
+    "description": "バッジ: 元メール削除済み"
+  },
+  "searchMatchLabelFull": {
+    "message": "全文翻訳",
+    "description": "ヒット種別ラベル: 全文翻訳"
+  },
+  "searchMatchLabelPartial": {
+    "message": "部分翻訳",
+    "description": "ヒット種別ラベル: 部分翻訳"
+  },
+  "searchMatchLabelMemo": {
+    "message": "メモ",
+    "description": "ヒット種別ラベル: メモ"
+  },
+  "searchMatchLabelBody": {
+    "message": "メール本文",
+    "description": "ヒット種別ラベル: メール本文"
+  },
+  "searchDeletedSubjectFallback": {
+    "message": "(元メール削除済み)",
+    "description": "削除済みメールの件名フォールバック"
+  },
+  "searchNoSubject": {
+    "message": "(件名なし)",
+    "description": "件名なしフォールバック"
+  },
+  "searchUnknownSender": {
+    "message": "(送信者不明)",
+    "description": "送信者不明フォールバック"
+  },
+  "searchUnknownFolder": {
+    "message": "(フォルダ不明)",
+    "description": "フォルダ不明フォールバック"
+  },
+  "searchViewSavedBtn": {
+    "message": "保存済みの翻訳・メモを閲覧",
+    "description": "削除済みメールの内容展開ボタン"
+  },
+  "searchHideSavedBtn": {
+    "message": "閉じる",
+    "description": "削除済みメールの内容折りたたみボタン"
+  },
+  "searchDeleteSingleBtn": {
+    "message": "削除",
+    "description": "単一レコード削除ボタン"
+  },
+  "searchOriginalQuoteLabel": {
+    "message": "引用テキスト:",
+    "description": "対象テキスト見出し"
+  },
+  "searchUpdatedLabel": {
+    "message": "更新:",
+    "description": "更新日時ラベル"
+  },
+  "searchReceivedLabel": {
+    "message": "受信:",
+    "description": "受信日時ラベル"
+  },
+  "searchConfirmBulkDelete": {
+    "message": "選択した $1 件のメールに保存されている翻訳とメモをすべて削除しますか？\nこの操作は取り消せません。",
+    "description": "一括削除確認ダイアログ",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchConfirmSingleDelete": {
+    "message": "このメールに保存されている翻訳とメモをすべて削除しますか？\nこの操作は取り消せません。",
+    "description": "単一削除確認ダイアログ"
+  },
+  "searchDeletedToast": {
+    "message": "$1 件のメールの翻訳・メモを削除しました。",
+    "description": "削除完了通知",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchOpenFailedDeleted": {
+    "message": "元のメールが見つかりません（削除または移動された可能性があります）。再検索して最新の状態に更新してください。",
+    "description": "メールオープン失敗時通知"
+  },
+  "searchPagePrev": {
+    "message": "前へ",
+    "description": "前ページボタン"
+  },
+  "searchPageNext": {
+    "message": "次へ",
+    "description": "次ページボタン"
+  },
+  "searchPageInfo": {
+    "message": "$1 / $2 ページ ($3–$4 / 全 $5 件)",
+    "description": "ページネーション情報",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" },
+      "3": { "content": "$3" },
+      "4": { "content": "$4" },
+      "5": { "content": "$5" }
+    }
   }
 }

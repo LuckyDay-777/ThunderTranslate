@@ -629,5 +629,258 @@
   "helpMemoShortcut": {
     "message": "Specify a single letter or number (Default: m).",
     "description": "Memo shortcut key help text"
+  },
+  "searchActionTitle": {
+    "message": "Search Translations & Memos",
+    "description": "Main toolbar button: Search translations and memos"
+  },
+  "menuSearchTranslations": {
+    "message": "Search Translations & Memos",
+    "description": "Context menu: Search translations and memos"
+  },
+  "cmdOpenSearchTab": {
+    "message": "Open Translations & Memos Search Tab",
+    "description": "Shortcut command description"
+  },
+  "checkboxEnableSearchShortcut": {
+    "message": "Enable keyboard shortcut for searching translations & memos",
+    "description": "Enable search shortcut checkbox"
+  },
+  "labelSearchShortcutCombination": {
+    "message": "Search Shortcut Key Combination:",
+    "description": "Search shortcut key combination label"
+  },
+  "helpSearchShortcut": {
+    "message": "Specify a single letter or number (Default: s).",
+    "description": "Search shortcut key help text"
+  },
+  "searchPageTitle": {
+    "message": "Search Translations & Memos - ThunderTranslate",
+    "description": "Search tab page title"
+  },
+  "searchInputPlaceholder": {
+    "message": "Search translations & memos... (Space for AND, -word to exclude)",
+    "description": "Search input placeholder"
+  },
+  "searchBtnLabel": {
+    "message": "Search",
+    "description": "Search button label"
+  },
+  "searchFilterToggle": {
+    "message": "Filters",
+    "description": "Filters accordion toggle label"
+  },
+  "searchFilterTargetsTitle": {
+    "message": "Search In",
+    "description": "Search target fields heading"
+  },
+  "searchTargetTranslations": {
+    "message": "Translations",
+    "description": "Search target: Translations"
+  },
+  "searchTargetMemos": {
+    "message": "Memos",
+    "description": "Search target: Memos"
+  },
+  "searchTargetEmailBody": {
+    "message": "Email Body",
+    "description": "Search target: Email Body"
+  },
+  "searchFilterStarred": {
+    "message": "Starred",
+    "description": "Filter: Starred"
+  },
+  "searchFilterFoldersTitle": {
+    "message": "Folders",
+    "description": "Filter: Folders heading"
+  },
+  "searchFilterSendersTitle": {
+    "message": "Senders",
+    "description": "Filter: Senders heading"
+  },
+  "searchFilterReset": {
+    "message": "Clear Filters",
+    "description": "Clear filters button"
+  },
+  "searchFilterEmpty": {
+    "message": "None",
+    "description": "Empty facet placeholder"
+  },
+  "searchSortLabel": {
+    "message": "Sort by:",
+    "description": "Sort select label"
+  },
+  "searchSortUpdatedDesc": {
+    "message": "Updated Date (Newest first)",
+    "description": "Sort: Updated date descending"
+  },
+  "searchSortDateDesc": {
+    "message": "Email Date (Newest first)",
+    "description": "Sort: Email date descending"
+  },
+  "searchSelectAllPage": {
+    "message": "Select all",
+    "description": "Select all on current page checkbox"
+  },
+  "searchDeleteSelected": {
+    "message": "Delete Selected ($1)",
+    "description": "Delete selected items button",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchResultsCount": {
+    "message": "$1 email(s)",
+    "description": "Search results count",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchLoadingMetadata": {
+    "message": "Updating email info... ($1 / $2)",
+    "description": "Metadata batch loading progress",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" }
+    }
+  },
+  "searchLoadingBodies": {
+    "message": "Loading email bodies... ($1 / $2)",
+    "description": "Email body batch loading progress",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" }
+    }
+  },
+  "searchEmptyState": {
+    "message": "No matching translations or memos found.",
+    "description": "Zero search results state"
+  },
+  "searchNoTargetsSelected": {
+    "message": "Please select at least one search target (Translations, Memos, or Email Body).",
+    "description": "No search target selected message"
+  },
+  "searchNoSavedRecords": {
+    "message": "No saved translations or memos yet.",
+    "description": "No saved records state"
+  },
+  "searchBadgeFull": {
+    "message": "Full Translation",
+    "description": "Badge: Full Translation"
+  },
+  "searchBadgePartial": {
+    "message": "Partial $1",
+    "description": "Badge: Partial translation count",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchBadgeMemo": {
+    "message": "Memo $1",
+    "description": "Badge: Memo count",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchBadgeDeleted": {
+    "message": "Original Email Deleted",
+    "description": "Badge: Original email deleted"
+  },
+  "searchMatchLabelFull": {
+    "message": "Full Trans",
+    "description": "Match label: Full Translation"
+  },
+  "searchMatchLabelPartial": {
+    "message": "Partial Trans",
+    "description": "Match label: Partial Translation"
+  },
+  "searchMatchLabelMemo": {
+    "message": "Memo",
+    "description": "Match label: Memo"
+  },
+  "searchMatchLabelBody": {
+    "message": "Email Body",
+    "description": "Match label: Email Body"
+  },
+  "searchDeletedSubjectFallback": {
+    "message": "(Original Email Deleted)",
+    "description": "Fallback subject for deleted email"
+  },
+  "searchNoSubject": {
+    "message": "(No Subject)",
+    "description": "Fallback for empty subject"
+  },
+  "searchUnknownSender": {
+    "message": "(Unknown Sender)",
+    "description": "Fallback for unknown sender"
+  },
+  "searchUnknownFolder": {
+    "message": "(Unknown Folder)",
+    "description": "Fallback for unknown folder"
+  },
+  "searchViewSavedBtn": {
+    "message": "View Saved Translations & Memos",
+    "description": "Expand saved content button for deleted email"
+  },
+  "searchHideSavedBtn": {
+    "message": "Hide",
+    "description": "Collapse saved content button"
+  },
+  "searchDeleteSingleBtn": {
+    "message": "Delete",
+    "description": "Single item delete button"
+  },
+  "searchOriginalQuoteLabel": {
+    "message": "Quoted Text:",
+    "description": "Quoted original text label"
+  },
+  "searchUpdatedLabel": {
+    "message": "Updated:",
+    "description": "Updated timestamp label"
+  },
+  "searchReceivedLabel": {
+    "message": "Received:",
+    "description": "Received timestamp label"
+  },
+  "searchConfirmBulkDelete": {
+    "message": "Delete all saved translations and memos for the $1 selected email(s)?\nThis action cannot be undone.",
+    "description": "Bulk delete confirmation prompt",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchConfirmSingleDelete": {
+    "message": "Delete all saved translations and memos for this email?\nThis action cannot be undone.",
+    "description": "Single delete confirmation prompt"
+  },
+  "searchDeletedToast": {
+    "message": "Deleted translations and memos for $1 email(s).",
+    "description": "Deleted notification toast",
+    "placeholders": {
+      "1": { "content": "$1" }
+    }
+  },
+  "searchOpenFailedDeleted": {
+    "message": "Original email could not be found (it may have been deleted or moved). Please search again to refresh.",
+    "description": "Open email failed notification"
+  },
+  "searchPagePrev": {
+    "message": "Previous",
+    "description": "Previous page button"
+  },
+  "searchPageNext": {
+    "message": "Next",
+    "description": "Next page button"
+  },
+  "searchPageInfo": {
+    "message": "Page $1 of $2 ($3–$4 of $5)",
+    "description": "Pagination info",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" },
+      "3": { "content": "$3" },
+      "4": { "content": "$4" },
+      "5": { "content": "$5" }
+    }
   }
 }
