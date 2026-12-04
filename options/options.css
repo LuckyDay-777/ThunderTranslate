@@ -698,3 +698,134 @@ input[type="range"]:disabled {
     color: #fdd663;
   }
 }
+
+/* 作成画面の翻訳先言語リスト */
+.compose-lang-list {
+  list-style: none;
+  margin: 0 0 12px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compose-lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.compose-lang-item.is-default {
+  border-color: var(--primary-color);
+  background: #f0f6ff;
+}
+
+.compose-lang-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.compose-lang-name {
+  font-size: 14px;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.compose-lang-default-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--primary-color);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.compose-lang-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.compose-lang-icon-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background: #f8f9fa;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.compose-lang-icon-btn:hover:not(:disabled) {
+  background: #e8eaed;
+}
+
+.compose-lang-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.compose-lang-icon-btn.is-delete {
+  color: var(--danger-color);
+  border-color: #f5c2c0;
+  background: #fff5f5;
+}
+
+.compose-lang-icon-btn.is-delete:hover:not(:disabled) {
+  background: #fce8e6;
+}
+
+.compose-lang-add-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.compose-lang-add-row input[type="text"] {
+  flex: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .compose-lang-item {
+    background: #202124;
+    border-color: #3c4043;
+  }
+
+  .compose-lang-item.is-default {
+    border-color: #8ab4f8;
+    background: #243044;
+  }
+
+  .compose-lang-default-badge {
+    background: #1a73e8;
+    color: #ffffff;
+  }
+
+  .compose-lang-icon-btn {
+    background: #3c4043;
+    color: #e8eaed;
+    border-color: #5f6368;
+  }
+
+  .compose-lang-icon-btn:hover:not(:disabled) {
+    background: #4e5358;
+  }
+
+  .compose-lang-icon-btn.is-delete {
+    background: #442726;
+    color: #f28b82;
+    border-color: #5c2b29;
+  }
+}

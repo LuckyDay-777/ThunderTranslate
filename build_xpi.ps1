@@ -18,6 +18,7 @@ $files = @(
     "_locales/en/messages.json",
     "content/content.js",
     "content/content.css",
+    "compose/compose.js",
     "options/options.html",
     "options/options.js",
     "options/options.css",

@@ -882,5 +882,101 @@
       "4": { "content": "$4" },
       "5": { "content": "$5" }
     }
+  },
+  "composePopupTitle": {
+    "message": "Translate Selected Text",
+    "description": "Compose translation popup title"
+  },
+  "composeTargetLangLabel": {
+    "message": "Target Language:",
+    "description": "Compose target language label"
+  },
+  "composeBtnTranslate": {
+    "message": "Translate",
+    "description": "Compose translate action button"
+  },
+  "composeBtnAbort": {
+    "message": "Abort",
+    "description": "Compose translate abort button"
+  },
+  "composeBtnClose": {
+    "message": "Close",
+    "description": "Compose popup close button"
+  },
+  "composeTranslatingStatus": {
+    "message": "Translating...",
+    "description": "Compose translating status text"
+  },
+  "composePopupHint": {
+    "message": "Enter to translate / Esc to close",
+    "description": "Compose popup keyboard hint"
+  },
+  "composeErrEmptySelection": {
+    "message": "No text selected for translation.",
+    "description": "Compose empty selection error"
+  },
+  "composeErrInsertFailed": {
+    "message": "Failed to insert translated text.",
+    "description": "Compose text insertion failed error"
+  },
+  "subcardComposeLangTitle": {
+    "message": "Compose / Reply Target Languages",
+    "description": "Compose target languages subcard title"
+  },
+  "subcardComposeLangDesc": {
+    "message": "Manage the target language options shown when translating selected text in compose/reply windows. The top language is the default (translated immediately on Enter).",
+    "description": "Compose target languages subcard description"
+  },
+  "composeLangDefaultBadge": {
+    "message": "Default",
+    "description": "Default language badge"
+  },
+  "composeLangInputPlaceholder": {
+    "message": "Enter language name (e.g., Spanish)",
+    "description": "Target language input placeholder"
+  },
+  "btnComposeLangAdd": {
+    "message": "Add",
+    "description": "Add target language button"
+  },
+  "btnComposeLangMoveUp": {
+    "message": "Move up",
+    "description": "Move target language up"
+  },
+  "btnComposeLangMoveDown": {
+    "message": "Move down",
+    "description": "Move target language down"
+  },
+  "btnComposeLangDelete": {
+    "message": "Delete",
+    "description": "Delete target language button"
+  },
+  "btnComposeLangSave": {
+    "message": "Save Language List",
+    "description": "Save target language list button"
+  },
+  "btnComposeLangReset": {
+    "message": "Reset to Defaults",
+    "description": "Reset target language list button"
+  },
+  "msgComposeLangSaved": {
+    "message": "Target language list saved.",
+    "description": "Target language list saved message"
+  },
+  "msgComposeLangReset": {
+    "message": "Target language list reset to defaults.",
+    "description": "Target language list reset message"
+  },
+  "msgComposeLangEmpty": {
+    "message": "Please enter a language name.",
+    "description": "Empty language name error"
+  },
+  "msgComposeLangDuplicate": {
+    "message": "That language is already in the list.",
+    "description": "Duplicate language name error"
+  },
+  "msgComposeLangMinOne": {
+    "message": "At least one target language must remain.",
+    "description": "Minimum one language error"
   }
 }

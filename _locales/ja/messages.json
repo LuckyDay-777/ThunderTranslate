@@ -882,5 +882,101 @@
       "4": { "content": "$4" },
       "5": { "content": "$5" }
     }
+  },
+  "composePopupTitle": {
+    "message": "選択テキストを翻訳",
+    "description": "作成画面翻訳ポップアップタイトル"
+  },
+  "composeTargetLangLabel": {
+    "message": "翻訳先の言語:",
+    "description": "作成画面翻訳先言語ラベル"
+  },
+  "composeBtnTranslate": {
+    "message": "翻訳",
+    "description": "作成画面翻訳実行ボタン"
+  },
+  "composeBtnAbort": {
+    "message": "中断",
+    "description": "作成画面翻訳中断ボタン"
+  },
+  "composeBtnClose": {
+    "message": "閉じる",
+    "description": "作成画面ポップアップ閉じるボタン"
+  },
+  "composeTranslatingStatus": {
+    "message": "翻訳中...",
+    "description": "作成画面翻訳中ステータス"
+  },
+  "composePopupHint": {
+    "message": "Enter で翻訳 / Esc で閉じる",
+    "description": "作成画面ポップアップ操作ヒント"
+  },
+  "composeErrEmptySelection": {
+    "message": "翻訳するテキストが選択されていません。",
+    "description": "作成画面テキスト未選択エラー"
+  },
+  "composeErrInsertFailed": {
+    "message": "翻訳結果の挿入に失敗しました。",
+    "description": "作成画面翻訳挿入失敗エラー"
+  },
+  "subcardComposeLangTitle": {
+    "message": "メール作成・返信時の翻訳先言語設定",
+    "description": "作成画面翻訳先言語設定サブカード見出し"
+  },
+  "subcardComposeLangDesc": {
+    "message": "メール作成・返信画面で選択テキストを翻訳する際のプルダウン候補を管理します。一番上の言語がデフォルト（Enter で即翻訳）になります。",
+    "description": "作成画面翻訳先言語設定サブカード説明"
+  },
+  "composeLangDefaultBadge": {
+    "message": "デフォルト",
+    "description": "デフォルト言語バッジ"
+  },
+  "composeLangInputPlaceholder": {
+    "message": "言語名を入力（例: Spanish）",
+    "description": "翻訳先言語追加入力プレースホルダー"
+  },
+  "btnComposeLangAdd": {
+    "message": "追加",
+    "description": "翻訳先言語追加ボタン"
+  },
+  "btnComposeLangMoveUp": {
+    "message": "上へ移動",
+    "description": "翻訳先言語を上に移動"
+  },
+  "btnComposeLangMoveDown": {
+    "message": "下へ移動",
+    "description": "翻訳先言語を下に移動"
+  },
+  "btnComposeLangDelete": {
+    "message": "削除",
+    "description": "翻訳先言語削除ボタン"
+  },
+  "btnComposeLangSave": {
+    "message": "言語リストを保存",
+    "description": "翻訳先言語リスト保存ボタン"
+  },
+  "btnComposeLangReset": {
+    "message": "初期値に戻す",
+    "description": "翻訳先言語リスト初期値リセットボタン"
+  },
+  "msgComposeLangSaved": {
+    "message": "翻訳先言語リストを保存しました。",
+    "description": "翻訳先言語リスト保存完了メッセージ"
+  },
+  "msgComposeLangReset": {
+    "message": "翻訳先言語リストを初期値に戻しました。",
+    "description": "翻訳先言語リストリセット完了メッセージ"
+  },
+  "msgComposeLangEmpty": {
+    "message": "言語名を入力してください。",
+    "description": "言語名未入力エラー"
+  },
+  "msgComposeLangDuplicate": {
+    "message": "同じ言語名がすでに登録されています。",
+    "description": "言語名重複エラー"
+  },
+  "msgComposeLangMinOne": {
+    "message": "翻訳先言語は最低1つ残す必要があります。",
+    "description": "言語最低件数エラー"
   }
 }

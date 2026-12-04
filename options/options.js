@@ -23,6 +23,31 @@ function getDefaultPromptTemplates() {
   return (lang === 'en') ? DEFAULT_PROMPT_TEMPLATES_EN : DEFAULT_PROMPT_TEMPLATES_JA;
 }
 
+const DEFAULT_COMPOSE_LANGUAGES_JA = [
+  'English',
+  'Japanese',
+  'Chinese',
+  'French',
+  'German',
+  'Italian',
+  'Korean'
+];
+
+const DEFAULT_COMPOSE_LANGUAGES_OTHER = [
+  'Japanese',
+  'English',
+  'Chinese',
+  'French',
+  'German',
+  'Italian',
+  'Korean'
+];
+
+function getDefaultComposeLanguages() {
+  const lang = (typeof I18n !== 'undefined') ? I18n.getActiveLanguage() : 'ja';
+  return (lang === 'ja') ? [...DEFAULT_COMPOSE_LANGUAGES_JA] : [...DEFAULT_COMPOSE_LANGUAGES_OTHER];
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   function updateTitleWithVersion() {
     try {
@@ -71,6 +96,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savePromptBtn = document.getElementById('save-prompt-btn');
   const resetPromptBtn = document.getElementById('reset-prompt-btn');
   const promptMessage = document.getElementById('prompt-message');
+
+  const composeLangListEl = document.getElementById('compose-lang-list');
+  const composeLangInput = document.getElementById('compose-lang-input');
+  const composeLangAddBtn = document.getElementById('compose-lang-add-btn');
+  const saveComposeLangBtn = document.getElementById('save-compose-lang-btn');
+  const resetComposeLangBtn = document.getElementById('reset-compose-lang-btn');
+  const composeLangMessage = document.getElementById('compose-lang-message');
 
   const temperatureGroup = document.getElementById('temperature-group');
   const temperatureInput = document.getElementById('temperature-input');
@@ -130,6 +162,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let currentPromptType = 'business';
   let promptTemplates = { ...getDefaultPromptTemplates() };
+  let composeLanguages = getDefaultComposeLanguages();
+  let hasCustomComposeLanguages = false;
   let hasEncryptedKey = false;
   let modelsMetadataMap = {};
   let pendingAdjustments = [];
@@ -167,6 +201,97 @@ document.addEventListener('DOMContentLoaded', async () => {
         opt.textContent = I18n.getMessage(i18nKey);
       }
     }
+  }
+
+  // 作成画面の翻訳先言語リスト描画 (純粋 DOM API)
+  function renderComposeLangList() {
+    if (!composeLangListEl) return;
+    composeLangListEl.replaceChildren();
+
+    const defaultBadgeText = (typeof I18n !== 'undefined') ? I18n.getMessage('composeLangDefaultBadge') : 'デフォルト';
+    const upLabel = (typeof I18n !== 'undefined') ? I18n.getMessage('btnComposeLangMoveUp') : '上へ移動';
+    const downLabel = (typeof I18n !== 'undefined') ? I18n.getMessage('btnComposeLangMoveDown') : '下へ移動';
+    const delLabel = (typeof I18n !== 'undefined') ? I18n.getMessage('btnComposeLangDelete') : '削除';
+
+    composeLanguages.forEach((langName, idx) => {
+      const li = document.createElement('li');
+      li.className = idx === 0 ? 'compose-lang-item is-default' : 'compose-lang-item';
+
+      const info = document.createElement('div');
+      info.className = 'compose-lang-info';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'compose-lang-name';
+      nameSpan.textContent = langName;
+      info.appendChild(nameSpan);
+
+      if (idx === 0) {
+        const badge = document.createElement('span');
+        badge.className = 'compose-lang-default-badge';
+        badge.textContent = defaultBadgeText;
+        info.appendChild(badge);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'compose-lang-item-actions';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'compose-lang-icon-btn';
+      upBtn.textContent = '▲';
+      upBtn.title = upLabel;
+      upBtn.setAttribute('aria-label', `${langName} ${upLabel}`);
+      upBtn.disabled = (idx === 0);
+      upBtn.addEventListener('click', () => {
+        if (idx <= 0) return;
+        const temp = composeLanguages[idx - 1];
+        composeLanguages[idx - 1] = composeLanguages[idx];
+        composeLanguages[idx] = temp;
+        hasCustomComposeLanguages = true;
+        renderComposeLangList();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'compose-lang-icon-btn';
+      downBtn.textContent = '▼';
+      downBtn.title = downLabel;
+      downBtn.setAttribute('aria-label', `${langName} ${downLabel}`);
+      downBtn.disabled = (idx === composeLanguages.length - 1);
+      downBtn.addEventListener('click', () => {
+        if (idx >= composeLanguages.length - 1) return;
+        const temp = composeLanguages[idx + 1];
+        composeLanguages[idx + 1] = composeLanguages[idx];
+        composeLanguages[idx] = temp;
+        hasCustomComposeLanguages = true;
+        renderComposeLangList();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'compose-lang-icon-btn is-delete';
+      delBtn.textContent = '×';
+      delBtn.title = delLabel;
+      delBtn.setAttribute('aria-label', `${langName} ${delLabel}`);
+      delBtn.disabled = (composeLanguages.length <= 1);
+      delBtn.addEventListener('click', () => {
+        if (composeLanguages.length <= 1) {
+          showMessage(composeLangMessage, I18n.getMessage('msgComposeLangMinOne'), true);
+          return;
+        }
+        composeLanguages.splice(idx, 1);
+        hasCustomComposeLanguages = true;
+        renderComposeLangList();
+      });
+
+      actions.appendChild(upBtn);
+      actions.appendChild(downBtn);
+      actions.appendChild(delBtn);
+
+      li.appendChild(info);
+      li.appendChild(actions);
+      composeLangListEl.appendChild(li);
+    });
   }
 
   // APIステータスバッジの表示更新
@@ -577,6 +702,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       'searchShortcutKey',
       'maxSavedCountEnabled',
       'maxSavedCount',
+      'composeTargetLanguages',
       'uiLanguage'
     ]);
 
@@ -610,6 +736,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     promptTypeSelect.value = currentPromptType;
     promptInput.value = promptTemplates[currentPromptType] || defaults[currentPromptType];
     updatePresetSelectLabels();
+
+    // 作成画面の翻訳先言語リスト初期値
+    if (Array.isArray(data.composeTargetLanguages)) {
+      const cleanedLangs = data.composeTargetLanguages
+        .map((item) => (typeof item === 'string' ? item.trim() : ''))
+        .filter(Boolean);
+      if (cleanedLangs.length > 0) {
+        composeLanguages = cleanedLangs;
+        hasCustomComposeLanguages = true;
+      } else {
+        composeLanguages = getDefaultComposeLanguages();
+        hasCustomComposeLanguages = false;
+      }
+    } else {
+      composeLanguages = getDefaultComposeLanguages();
+      hasCustomComposeLanguages = false;
+    }
+    renderComposeLangList();
 
     // LLM パラメータ初期値
     if (temperatureInput && temperatureVal) {
@@ -1568,6 +1712,63 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // 作成画面の翻訳先言語リスト追加・保存・リセットハンドラー
+  function addComposeLanguageFromInput() {
+    if (!composeLangInput) return;
+    const raw = composeLangInput.value.trim();
+    if (!raw) {
+      showMessage(composeLangMessage, I18n.getMessage('msgComposeLangEmpty'), true);
+      composeLangInput.focus();
+      return;
+    }
+    const lower = raw.toLowerCase();
+    if (composeLanguages.some((item) => item.toLowerCase() === lower)) {
+      showMessage(composeLangMessage, I18n.getMessage('msgComposeLangDuplicate'), true);
+      composeLangInput.select();
+      return;
+    }
+    composeLanguages.push(raw);
+    hasCustomComposeLanguages = true;
+    composeLangInput.value = '';
+    renderComposeLangList();
+    composeLangInput.focus();
+  }
+
+  if (composeLangAddBtn) {
+    composeLangAddBtn.addEventListener('click', addComposeLanguageFromInput);
+  }
+  if (composeLangInput) {
+    composeLangInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addComposeLanguageFromInput();
+      }
+    });
+  }
+  if (saveComposeLangBtn) {
+    saveComposeLangBtn.addEventListener('click', async () => {
+      const cleaned = composeLanguages.map((s) => s.trim()).filter(Boolean);
+      if (cleaned.length === 0) {
+        showMessage(composeLangMessage, I18n.getMessage('msgComposeLangMinOne'), true);
+        return;
+      }
+      composeLanguages = cleaned;
+      hasCustomComposeLanguages = true;
+      await browser.storage.local.set({ composeTargetLanguages: composeLanguages });
+      renderComposeLangList();
+      showMessage(composeLangMessage, I18n.getMessage('msgComposeLangSaved'));
+    });
+  }
+  if (resetComposeLangBtn) {
+    resetComposeLangBtn.addEventListener('click', async () => {
+      composeLanguages = getDefaultComposeLanguages();
+      hasCustomComposeLanguages = false;
+      await browser.storage.local.remove('composeTargetLanguages');
+      renderComposeLangList();
+      showMessage(composeLangMessage, I18n.getMessage('msgComposeLangReset'));
+    });
+  }
+
   // 7. 表示言語切り替えラジオボタンハンドラー
   langRadios.forEach((radio) => {
     radio.addEventListener('change', async (e) => {
@@ -1579,6 +1780,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         I18n.applyToDOM();
         updateTitleWithVersion();
         updatePresetSelectLabels();
+        if (!hasCustomComposeLanguages) {
+          composeLanguages = getDefaultComposeLanguages();
+        }
+        renderComposeLangList();
         updateApiStatusBadge();
         updateDynamicRangeTexts(getCurrentModelCapabilities());
         renderAdjustmentAlert();
